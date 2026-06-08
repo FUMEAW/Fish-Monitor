@@ -1,0 +1,5 @@
+name: school-fish-tracker
+description: Lake St. George water quality and fish monitoring system
+icon: 🐟
+ports: [5000]
+bricks: []
