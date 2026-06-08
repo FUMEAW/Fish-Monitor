@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lake St. George Monitor</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --deep:      #020d1a;
+      --abyss:     #041428;
+      --midnight:  #071e33;
+      --navy:      #0a2847;
+      --ocean:     #0d3561;
+      --cobalt:    #1050a0;
+      --azure:     #1a7cc4;
+      --sky:       #2ba8e8;
+      --foam:      #6dcff6;
+      --mist:      #b8e8f8;
+      --white:     #e8f4fc;
+      --good:      #00e5a0;
+      --good-dim:  #00e5a022;
+      --warn:      #ffc94d;
+      --warn-dim:  #ffc94d22;
+      --bad:       #ff5a5a;
+      --bad-dim:   #ff5a5a22;
+      --panel:     rgba(10, 40, 71, 0.6);
+      --border:    rgba(26, 124, 196, 0.2);
+      --border-hi: rgba(107, 207, 246, 0.4);
+      --mono: 'Space Mono', monospace;
+      --sans: 'Syne', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+
+    body {
+      background: var(--deep);
+      color: var(--white);
+      font-family: var(--sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 120% 60% at 20% 110%, #0d3561 0%, transparent 60%),
+        radial-gradient(ellipse 80% 50% at 80% 100%, #071e33 0%, transparent 55%),
+        radial-gradient(ellipse 60% 40% at 50% 80%, #1050a0 0%, transparent 50%),
+        linear-gradient(180deg, #020d1a 0%, #041428 40%, #071e33 100%);
+      z-index: 0;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(26,124,196,0.015) 3px, rgba(26,124,196,0.015) 4px);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .ripple-layer {
+      position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+    }
+    .ripple-layer svg {
+      position: absolute; bottom: -20px; width: 100%; opacity: 0.06;
+      animation: ripple 8s ease-in-out infinite alternate;
+    }
+    .ripple-layer svg:nth-child(2) { opacity: 0.04; animation-delay: -3s; animation-duration: 11s; }
+    @keyframes ripple {
+      from { transform: translateX(-3%) scaleY(1); }
+      to   { transform: translateX(3%) scaleY(1.15); }
+    }
+
+    .layout {
+      position: relative; z-index: 1;
+      display: grid; grid-template-rows: auto 1fr auto; min-height: 100vh;
+    }
+
+    header {
+      padding: 18px 32px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      background: rgba(2, 13, 26, 0.7);
+      backdrop-filter: blur(12px);
+    }
+
+    .header-left { display: flex; align-items: center; gap: 14px; }
+    .lake-icon { width: 36px; height: 36px; }
+    .lake-icon svg { width: 100%; height: 100%; }
+
+    header h1 {
+      font-size: 1.05rem; font-weight: 800; letter-spacing: 0.12em;
+      text-transform: uppercase; color: var(--foam); line-height: 1.1;
+    }
+    header h1 span {
+      display: block; font-size: 0.6rem; font-weight: 400;
+      color: rgba(184,232,248,0.45); letter-spacing: 0.25em; margin-top: 2px;
+    }
+
+    .header-right { display: flex; align-items: center; gap: 20px; }
+
+    .live-badge {
+      display: flex; align-items: center; gap: 6px;
+      font-family: var(--mono); font-size: 0.62rem; color: var(--foam); letter-spacing: 0.15em;
+    }
+
+    .pulse-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--good); box-shadow: 0 0 10px var(--good);
+      animation: blink 2s ease-in-out infinite;
+    }
+    @keyframes blink {
+      0%,100% { opacity: 1; box-shadow: 0 0 10px var(--good); }
+      50%      { opacity: 0.3; box-shadow: none; }
+    }
+
+    #clock { font-family: var(--mono); font-size: 0.7rem; color: rgba(184,232,248,0.5); letter-spacing: 0.1em; }
+
+    main { display: grid; grid-template-columns: 1fr 340px; gap: 0; overflow: hidden; }
+
+    .feed-panel {
+      position: relative; background: #000;
+      border-right: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden; min-height: 520px;
+    }
+    .feed-panel img { width: 100%; height: 100%; object-fit: contain; }
+    .feed-hud { position: absolute; inset: 0; pointer-events: none; }
+
+    .feed-corner {
+      position: absolute; width: 20px; height: 20px;
+      border-color: var(--azure); border-style: solid; opacity: 0.6;
+    }
+    .feed-corner.tl { top:12px; left:12px; border-width: 2px 0 0 2px; }
+    .feed-corner.tr { top:12px; right:12px; border-width: 2px 2px 0 0; }
+    .feed-corner.bl { bottom:12px; left:12px; border-width: 0 0 2px 2px; }
+    .feed-corner.br { bottom:12px; right:12px; border-width: 0 2px 2px 0; }
+
+    .feed-label {
+      position: absolute; top: 14px; left: 38px;
+      font-family: var(--mono); font-size: 0.62rem; color: var(--foam);
+      letter-spacing: 0.15em; opacity: 0.7;
+    }
+    .feed-coords {
+      position: absolute; bottom: 14px; right: 14px;
+      font-family: var(--mono); font-size: 0.58rem;
+      color: rgba(107,207,246,0.5); text-align: right; line-height: 1.6;
+    }
+
+    .sidebar {
+      display: flex; flex-direction: column; overflow-y: auto;
+      background: rgba(4,20,40,0.85); backdrop-filter: blur(8px);
+    }
+    .sidebar::-webkit-scrollbar { width: 3px; }
+    .sidebar::-webkit-scrollbar-track { background: transparent; }
+    .sidebar::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 2px; }
+
+    .panel { padding: 20px 22px; border-bottom: 1px solid var(--border); }
+
+    .panel-label {
+      font-family: var(--mono); font-size: 0.58rem; color: rgba(107,207,246,0.45);
+      letter-spacing: 0.3em; text-transform: uppercase; margin-bottom: 16px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .panel-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    .forecast-card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 2px; padding: 16px; position: relative; overflow: hidden;
+    }
+    .forecast-card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0;
+      height: 3px; background: var(--good); transition: background 0.5s;
+    }
+    .forecast-card.warn::before { background: var(--warn); }
+    .forecast-card.bad::before  { background: var(--bad); }
+
+    .forecast-score {
+      font-size: 3rem; font-weight: 800; line-height: 1;
+      color: var(--good); transition: color 0.5s;
+    }
+    .forecast-card.warn .forecast-score { color: var(--warn); }
+    .forecast-card.bad  .forecast-score { color: var(--bad); }
+
+    .forecast-label {
+      font-size: 0.75rem; font-weight: 600; color: var(--mist);
+      letter-spacing: 0.1em; margin-top: 2px; text-transform: uppercase;
+    }
+    .forecast-desc { margin-top: 10px; font-size: 0.78rem; color: rgba(184,232,248,0.6); line-height: 1.55; }
+
+    .weather-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+
+    .weather-chip { background: rgba(10,40,71,0.8); border: 1px solid var(--border); padding: 8px; text-align: center; }
+    .weather-chip .wc-icon { font-size: 1.2rem; margin-bottom: 3px; }
+    .weather-chip .wc-val { font-family: var(--mono); font-size: 0.78rem; color: var(--foam); display: block; }
+    .weather-chip .wc-lbl { font-size: 0.58rem; color: rgba(107,207,246,0.45); letter-spacing: 0.1em; text-transform: uppercase; }
+
+    .sensor-stack { display: flex; flex-direction: column; gap: 10px; }
+
+    .sensor-row {
+      background: var(--panel); border: 1px solid var(--border);
+      padding: 14px 16px; position: relative; overflow: hidden;
+    }
+    .sensor-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+    .sensor-name { font-family: var(--mono); font-size: 0.62rem; color: rgba(107,207,246,0.55); letter-spacing: 0.2em; text-transform: uppercase; }
+    .sensor-value { font-size: 1.9rem; font-weight: 800; color: var(--foam); line-height: 1; transition: color 0.4s; }
+    .sensor-unit { font-family: var(--mono); font-size: 0.65rem; color: rgba(107,207,246,0.45); margin-top: 2px; }
+
+    .sensor-status {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 0.68rem; font-weight: 600; padding: 3px 8px;
+      border-radius: 2px; transition: all 0.4s;
+    }
+    .sensor-status.ok   { background: var(--good-dim); color: var(--good); }
+    .sensor-status.warn { background: var(--warn-dim); color: var(--warn); }
+    .sensor-status.bad  { background: var(--bad-dim);  color: var(--bad);  }
+    .sensor-status .dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+    .sensor-bar-wrap { background: rgba(10,40,71,0.9); height: 4px; position: relative; overflow: visible; }
+    .sensor-bar-track { position: absolute; inset: 0; background: rgba(26,124,196,0.15); }
+    .sensor-bar-range {
+      position: absolute; top: 0; bottom: 0;
+      background: rgba(0,229,160,0.15);
+      border-left: 1px solid rgba(0,229,160,0.4);
+      border-right: 1px solid rgba(0,229,160,0.4);
+      transition: all 0.4s;
+    }
+    .sensor-bar-fill { position: absolute; top: 0; bottom: 0; left: 0; transition: width 0.6s ease, background 0.4s; background: var(--sky); }
+    .sensor-bar-pointer {
+      position: absolute; top: 50%; transform: translate(-50%, -50%);
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--foam); border: 2px solid var(--deep);
+      box-shadow: 0 0 6px var(--foam); transition: left 0.6s ease, background 0.4s;
+    }
+    .sensor-range-label {
+      display: flex; justify-content: space-between; margin-top: 5px;
+      font-family: var(--mono); font-size: 0.55rem; color: rgba(107,207,246,0.35);
+    }
+
+    .detection-list { display: flex; flex-direction: column; gap: 5px; max-height: 200px; overflow-y: auto; }
+    .detection-list::-webkit-scrollbar { width: 3px; }
+    .detection-list::-webkit-scrollbar-thumb { background: var(--border-hi); }
+
+    .det-item {
+      display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+      background: rgba(10,40,71,0.8); border: 1px solid var(--border);
+      border-left: 3px solid var(--azure); font-family: var(--mono); font-size: 0.72rem;
+      animation: fadeSlide 0.25s ease;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateX(6px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    .det-class { color: var(--foam); flex: 1; }
+    .det-conf { color: var(--sky); font-size: 0.68rem; }
+
+    .no-det { font-family: var(--mono); font-size: 0.68rem; color: rgba(107,207,246,0.3); text-align: center; padding: 16px; }
+
+    footer {
+      position: relative; z-index: 1; padding: 10px 32px;
+      border-top: 1px solid var(--border);
+      background: rgba(2,13,26,0.85); backdrop-filter: blur(12px);
+      display: flex; justify-content: space-between; align-items: center;
+      font-family: var(--mono); font-size: 0.6rem; color: rgba(107,207,246,0.35); letter-spacing: 0.12em;
+    }
+    #last-update { color: rgba(107,207,246,0.45); }
+
+    .tally-row {
+      display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px;
+      padding: 8px 10px; background: rgba(10,40,71,0.8);
+      border: 1px solid var(--border); border-left: 3px solid var(--azure);
+      animation: fadeSlide 0.25s ease;
+    }
+    .tally-name { font-family: var(--mono); font-size: 0.72rem; color: var(--foam); margin-bottom: 4px; }
+    .tally-bar-bg { height: 3px; background: rgba(26,124,196,0.15); border-radius: 2px; overflow: hidden; }
+    .tally-bar-fill { height: 100%; background: linear-gradient(90deg, var(--azure), var(--foam)); border-radius: 2px; transition: width 0.6s ease; }
+    .tally-count { font-family: var(--mono); font-size: 1.1rem; font-weight: 700; color: var(--sky); text-align: right; line-height: 1; }
+    .tally-count-label { font-size: 0.55rem; color: rgba(107,207,246,0.35); letter-spacing: 0.1em; text-align: right; }
+
+    .reset-btn {
+      font-family: var(--mono); font-size: 0.58rem; color: var(--bad);
+      background: var(--bad-dim); border: 1px solid rgba(255,90,90,0.4);
+      padding: 3px 8px; cursor: pointer; letter-spacing: 0.1em;
+      transition: background 0.2s;
+    }
+    .reset-btn:hover { background: rgba(255,90,90,0.2); }
+
+    .tooltip-wrap { position: relative; cursor: help; }
+    .tooltip-wrap:hover .tooltip-box { opacity: 1; pointer-events: auto; }
+    .tooltip-box {
+      position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+      background: var(--midnight); border: 1px solid var(--border-hi);
+      padding: 6px 10px; font-size: 0.65rem; font-family: var(--mono);
+      color: var(--mist); white-space: nowrap; opacity: 0;
+      pointer-events: none; transition: opacity 0.2s; z-index: 10;
+    }
+
+    @media (max-width: 768px) {
+      main { grid-template-columns: 1fr; }
+      .feed-panel { min-height: 280px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="ripple-layer">
+  <svg viewBox="0 0 1440 200" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M0,100 C180,60 360,140 540,100 C720,60 900,140 1080,100 C1260,60 1380,120 1440,100 L1440,200 L0,200 Z" fill="#1a7cc4"/>
+  </svg>
+  <svg viewBox="0 0 1440 200" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M0,120 C200,80 400,160 600,120 C800,80 1000,150 1200,120 C1320,100 1400,130 1440,120 L1440,200 L0,200 Z" fill="#2ba8e8"/>
+  </svg>
+</div>
+
+<div class="layout">
+  <header>
+    <div class="header-left">
+      <div class="lake-icon">
+        <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="18" cy="24" rx="14" ry="8" fill="rgba(26,124,196,0.3)" stroke="#2ba8e8" stroke-width="1.2"/>
+          <path d="M6 22 C10 18 14 20 18 17 C22 14 26 18 30 22" stroke="#6dcff6" stroke-width="1.2" fill="none"/>
+          <path d="M4 26 C8 23 12 25 16 22 C20 19 24 23 28 26" stroke="#2ba8e8" stroke-width="0.8" opacity="0.5" fill="none"/>
+          <circle cx="18" cy="10" r="4" fill="rgba(255,201,77,0.2)" stroke="#ffc94d" stroke-width="1"/>
+          <line x1="18" y1="6" x2="18" y2="3" stroke="#ffc94d" stroke-width="1"/>
+          <line x1="22" y1="8" x2="24.5" y2="6" stroke="#ffc94d" stroke-width="1"/>
+          <line x1="14" y1="8" x2="11.5" y2="6" stroke="#ffc94d" stroke-width="1"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Lake St. George Monitor
+          <span>Richmond Hill · Ontario · 44.0278° N, 79.4668° W</span>
+        </h1>
+      </div>
+    </div>
+    <div class="header-right">
+      <span id="clock">--:--:--</span>
+      <div class="live-badge">
+        <div class="pulse-dot"></div>
+        LIVE
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="feed-panel">
+      <img id="feed" src="/feed" alt="Lake Camera Feed" onerror="this.style.opacity='0.3'">
+      <div class="feed-hud">
+        <div class="feed-corner tl"></div>
+        <div class="feed-corner tr"></div>
+        <div class="feed-corner bl"></div>
+        <div class="feed-corner br"></div>
+        <div class="feed-label" id="feed-source-label">CAM-01 · LAKE ST GEORGE · SURFACE</div>
+        <div class="feed-coords">
+          44°01'40"N 79°28'01"W<br>
+          <span id="det-count" style="color:var(--sky)">0 DETECTIONS</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar">
+
+      <!-- Fishing forecast -->
+      <div class="panel">
+        <div class="panel-label">Fishing Forecast</div>
+        <div class="forecast-card" id="forecast-card">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div>
+              <div class="forecast-score" id="forecast-score">--</div>
+              <div class="forecast-label" id="forecast-label">Loading…</div>
+            </div>
+            <div style="font-size:2.2rem;margin-top:-4px" id="forecast-icon">🎣</div>
+          </div>
+          <div class="forecast-desc" id="forecast-desc">Fetching current conditions…</div>
+          <div class="weather-row">
+            <div class="weather-chip tooltip-wrap">
+              <div class="wc-icon">🌡️</div>
+              <span class="wc-val" id="w-temp">--</span>
+              <div class="wc-lbl">Air °C</div>
+              <div class="tooltip-box">Ambient air temperature</div>
+            </div>
+            <div class="weather-chip tooltip-wrap">
+              <div class="wc-icon">💨</div>
+              <span class="wc-val" id="w-wind">--</span>
+              <div class="wc-lbl">Wind km/h</div>
+              <div class="tooltip-box">Wind speed at surface</div>
+            </div>
+            <div class="weather-chip tooltip-wrap">
+              <div class="wc-icon">🌧️</div>
+              <span class="wc-val" id="w-precip">--</span>
+              <div class="wc-lbl">Precip mm</div>
+              <div class="tooltip-box">Precipitation last hour</div>
+            </div>
+            <div class="weather-chip tooltip-wrap">
+              <div class="wc-icon">☁️</div>
+              <span class="wc-val" id="w-cloud">--</span>
+              <div class="wc-lbl">Cloud %</div>
+              <div class="tooltip-box">Cloud cover percentage</div>
+            </div>
+            <div class="weather-chip tooltip-wrap">
+              <div class="wc-icon">👁️</div>
+              <span class="wc-val" id="w-vis">--</span>
+              <div class="wc-lbl">Vis km</div>
+              <div class="tooltip-box">Horizontal visibility</div>
+            </div>
+            <div class="weather-chip tooltip-wrap">
+              <div class="wc-icon">🌊</div>
+              <span class="wc-val" id="w-humid">--</span>
+              <div class="wc-lbl">Humidity</div>
+              <div class="tooltip-box">Relative humidity %</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Water quality -->
+      <div class="panel">
+        <div class="panel-label">Water Quality</div>
+        <div class="sensor-stack">
+          <div class="sensor-row">
+            <div class="sensor-top">
+              <div>
+                <div class="sensor-name">Water Temp</div>
+                <div class="sensor-value" id="temp">--</div>
+                <div class="sensor-unit">°C</div>
+              </div>
+              <div class="sensor-status ok" id="temp-status">
+                <div class="dot"></div><span>NORMAL</span>
+              </div>
+            </div>
+            <div class="sensor-bar-wrap tooltip-wrap">
+              <div class="sensor-bar-track"></div>
+              <div class="sensor-bar-range" id="temp-range"></div>
+              <div class="sensor-bar-fill" id="temp-bar"></div>
+              <div class="sensor-bar-pointer" id="temp-ptr"></div>
+              <div class="tooltip-box">Ideal: 18–28 °C for bass activity (Lake St. George)</div>
+            </div>
+            <div class="sensor-range-label">
+              <span>0 °C</span>
+              <span style="color:rgba(0,229,160,0.5)">IDEAL: 18–28 °C</span>
+              <span>40 °C</span>
+            </div>
+          </div>
+          <div class="sensor-row">
+            <div class="sensor-top">
+              <div>
+                <div class="sensor-name">TDS / Dissolved Solids</div>
+                <div class="sensor-value" id="tds">--</div>
+                <div class="sensor-unit">ppm</div>
+              </div>
+              <div class="sensor-status ok" id="tds-status">
+                <div class="dot"></div><span>NORMAL</span>
+              </div>
+            </div>
+            <div class="sensor-bar-wrap tooltip-wrap">
+              <div class="sensor-bar-track"></div>
+              <div class="sensor-bar-range" id="tds-range"></div>
+              <div class="sensor-bar-fill" id="tds-bar"></div>
+              <div class="sensor-bar-pointer" id="tds-ptr"></div>
+              <div class="tooltip-box">Healthy lake: 50–200 ppm. Above 500 is concerning.</div>
+            </div>
+            <div class="sensor-range-label">
+              <span>0 ppm</span>
+              <span style="color:rgba(0,229,160,0.5)">IDEAL: 50–200 ppm</span>
+              <span>800 ppm</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Detections -->
+      <div class="panel">
+        <div class="panel-label">Object Detections</div>
+        <div class="detection-list" id="detections">
+          <div class="no-det">Awaiting detections…</div>
+        </div>
+      </div>
+
+      <!-- Daily tally -->
+      <div class="panel">
+        <div class="panel-label">Daily Fish Tally</div>
+        <div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center">
+          <span id="tally-date" style="font-family:var(--mono);font-size:0.6rem;color:rgba(107,207,246,0.4);letter-spacing:0.15em">--</span>
+          <div style="display:flex;align-items:center;gap:10px">
+            <span id="tally-total" style="font-family:var(--mono);font-size:0.68rem;color:var(--foam)">0 TOTAL</span>
+            <button class="reset-btn" onclick="resetTally()">RESET</button>
+          </div>
+        </div>
+        <div id="tally-list" style="display:flex;flex-direction:column;gap:6px">
+          <div class="no-det">No fish recorded today</div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <footer>
+    <span>LAKE ST. GEORGE MONITOR · ARDUINO UNO · NCNN VISION</span>
+    <span id="last-update">--</span>
+  </footer>
+</div>
+
+<script>
+  function tickClock() {
+    document.getElementById('clock').textContent =
+      new Date().toLocaleTimeString('en-CA', { hour12: false });
+  }
+  setInterval(tickClock, 1000);
+  tickClock();
+
+  const TEMP_MIN = 0, TEMP_MAX = 40, TEMP_IDEAL_LO = 18, TEMP_IDEAL_HI = 28;
+  const TDS_MIN  = 0, TDS_MAX  = 800, TDS_IDEAL_LO  = 50, TDS_IDEAL_HI  = 200;
+
+  function pct(val, min, max) { return Math.min(100, Math.max(0, (val - min) / (max - min) * 100)); }
+
+  function updateSensor(id, raw, min, max, idealLo, idealHi) {
+    const val = parseFloat(raw);
+    if (isNaN(val)) return;
+    const barFill = document.getElementById(id + '-bar');
+    const ptr     = document.getElementById(id + '-ptr');
+    const range   = document.getElementById(id + '-range');
+    const status  = document.getElementById(id + '-status');
+    const p   = pct(val, min, max);
+    const rLo = pct(idealLo, min, max);
+    const rHi = pct(idealHi, min, max);
+    barFill.style.width = p + '%';
+    ptr.style.left      = p + '%';
+    range.style.left    = rLo + '%';
+    range.style.width   = (rHi - rLo) + '%';
+    let cls, label;
+    if (val >= idealLo && val <= idealHi) {
+      cls = 'ok'; label = 'NORMAL';
+      barFill.style.background = 'var(--sky)';
+      ptr.style.background = 'var(--foam)';
+    } else if (val < idealLo * 0.7 || val > idealHi * 1.4) {
+      cls = 'bad'; label = 'CRITICAL';
+      barFill.style.background = 'var(--bad)';
+      ptr.style.background = 'var(--bad)';
+    } else {
+      cls = 'warn'; label = 'ELEVATED';
+      barFill.style.background = 'var(--warn)';
+      ptr.style.background = 'var(--warn)';
+    }
+    status.className = 'sensor-status ' + cls;
+    status.innerHTML = '<div class="dot"></div><span>' + label + '</span>';
+  }
+
+  async function fetchData() {
+    try {
+      const res  = await fetch('/data');
+      const data = await res.json();
+      const tempVal = parseFloat(data.temperature);
+      const tdsVal  = parseFloat(data.tds);
+      document.getElementById('temp').textContent = isNaN(tempVal) ? '--' : tempVal.toFixed(1);
+      document.getElementById('tds').textContent  = isNaN(tdsVal)  ? '--' : Math.round(tdsVal);
+      if (!isNaN(tempVal)) updateSensor('temp', tempVal, TEMP_MIN, TEMP_MAX, TEMP_IDEAL_LO, TEMP_IDEAL_HI);
+      if (!isNaN(tdsVal))  updateSensor('tds',  tdsVal,  TDS_MIN,  TDS_MAX,  TDS_IDEAL_LO,  TDS_IDEAL_HI);
+
+      const dets = data.detections || [];
+      document.getElementById('det-count').textContent = dets.length + ' DETECTION' + (dets.length !== 1 ? 'S' : '');
+      const list = document.getElementById('detections');
+      if (dets.length === 0) {
+        list.innerHTML = '<div class="no-det">No objects detected</div>';
+      } else {
+        list.innerHTML = dets.map(d => `
+          <div class="det-item">
+            <span class="det-class">${d.name}</span>
+            <span class="det-conf">${(d.score * 100).toFixed(1)}%</span>
+          </div>`).join('');
+      }
+
+      document.getElementById('last-update').textContent =
+        'UPDATED ' + new Date().toLocaleTimeString('en-CA', { hour12: false });
+
+      const tally    = data.tally || {};
+      const entries  = Object.entries(tally).sort((a, b) => b[1] - a[1]);
+      const grandTotal = entries.reduce((s, [, v]) => s + v, 0);
+      document.getElementById('tally-date').textContent  = data.tally_date || '--';
+      document.getElementById('tally-total').textContent = grandTotal + ' UNIQUE FISH';
+      const tallyList = document.getElementById('tally-list');
+      if (entries.length === 0) {
+        tallyList.innerHTML = '<div class="no-det">No fish recorded today</div>';
+      } else {
+        const maxCount = entries[0][1];
+        tallyList.innerHTML = entries.map(([name, count]) => `
+          <div class="tally-row">
+            <div>
+              <div class="tally-name">${name}</div>
+              <div class="tally-bar-bg">
+                <div class="tally-bar-fill" style="width:${(count/maxCount*100).toFixed(1)}%"></div>
+              </div>
+            </div>
+            <div>
+              <div class="tally-count">${count}</div>
+              <div class="tally-count-label">SIGHTINGS</div>
+            </div>
+          </div>`).join('');
+      }
+
+      const src = data.source || 'camera';
+      const liveText = document.querySelector('.live-badge');
+      const feedLabel = document.getElementById('feed-source-label');
+      if (src === 'video') {
+        liveText.innerHTML = '<div class="pulse-dot" style="background:var(--warn);box-shadow:0 0 10px var(--warn)"></div> VIDEO LOOP';
+        if (feedLabel) feedLabel.textContent = 'CAM-01 · LAKE ST GEORGE · VIDEO MODE';
+      } else {
+        liveText.innerHTML = '<div class="pulse-dot"></div> LIVE';
+        if (feedLabel) feedLabel.textContent = 'CAM-01 · LAKE ST GEORGE · SURFACE';
+      }
+    } catch (e) { console.error('Sensor fetch error:', e); }
+  }
+
+  setInterval(fetchData, 1000);
+  fetchData();
+
+  /* ── Reset tally ── */
+  async function resetTally() {
+    try {
+      await fetch('/reset_tally', { method: 'POST' });
+    } catch (e) { console.error('Reset tally error:', e); }
+  }
+
+  /* ── Weather + Fishing Score ── */
+  const LAT = 44.0278, LON = -79.4668;
+
+  async function fetchWeather() {
+    try {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}` +
+        `&current=temperature_2m,relative_humidity_2m,precipitation,cloud_cover,wind_speed_10m,visibility,weather_code` +
+        `&timezone=America%2FToronto&forecast_days=1`;
+      const res  = await fetch(url);
+      const data = await res.json();
+      const c    = data.current;
+      const airTemp = c.temperature_2m, humidity = c.relative_humidity_2m;
+      const precip  = c.precipitation,  cloud    = c.cloud_cover;
+      const wind    = c.wind_speed_10m, vis      = +(c.visibility / 1000).toFixed(1);
+      const wCode   = c.weather_code;
+
+      document.getElementById('w-temp').textContent   = airTemp + '°';
+      document.getElementById('w-wind').textContent   = Math.round(wind);
+      document.getElementById('w-precip').textContent = precip.toFixed(1);
+      document.getElementById('w-cloud').textContent  = cloud + '%';
+      document.getElementById('w-vis').textContent    = vis;
+      document.getElementById('w-humid').textContent  = humidity + '%';
+
+      let score = 10;
+      const reasons = [];
+      if (precip > 5)       { score -= 3; reasons.push('Heavy rain reducing visibility'); }
+      else if (precip > 1)  { score -= 1; reasons.push('Light rain — fish may be active'); }
+      if (wind > 35)        { score -= 3; reasons.push('High winds — rough surface conditions'); }
+      else if (wind > 20)   { score -= 1; reasons.push('Moderate wind — use sheltered spots'); }
+      else if (wind >= 5 && wind <= 15) { reasons.push('Light wind — ideal for casting'); }
+      if (airTemp < 0)      { score -= 3; reasons.push('Freezing temperatures'); }
+      else if (airTemp < 8) { score -= 1; reasons.push('Cold air — fish metabolism slow'); }
+      else if (airTemp >= 18 && airTemp <= 28) { reasons.push('Prime bass feeding temperature'); }
+      else if (airTemp > 32){ score -= 2; reasons.push('Very hot — fish seeking deep/cool water'); }
+      if (cloud > 70)       { reasons.push('Overcast sky — great for fish activity'); }
+      else if (cloud < 20)  { reasons.push('Clear sky — try early morning or evening'); }
+      if (vis < 1)          { score -= 2; reasons.push('Poor visibility — fog or mist'); }
+      if (wCode >= 95)      { score = Math.min(score, 2); reasons.unshift('⚠️ Thunderstorm — stay off water'); }
+      score = Math.max(0, Math.min(10, score));
+
+      const card = document.getElementById('forecast-card');
+      document.getElementById('forecast-score').textContent = score + '/10';
+      card.className = 'forecast-card';
+      if (score >= 7) {
+        document.getElementById('forecast-label').textContent = 'Great Day to Fish';
+        document.getElementById('forecast-icon').textContent  = '🎣';
+      } else if (score >= 4) {
+        document.getElementById('forecast-label').textContent = 'Decent Conditions';
+        document.getElementById('forecast-icon').textContent  = '⛅';
+        card.classList.add('warn');
+      } else {
+        document.getElementById('forecast-label').textContent = 'Poor Conditions';
+        document.getElementById('forecast-icon').textContent  = '⛈️';
+        card.classList.add('bad');
+      }
+      document.getElementById('forecast-desc').textContent = reasons.length
+        ? reasons.slice(0, 3).join(' · ')
+        : 'Conditions look favourable for fishing on Lake St. George.';
+    } catch (e) {
+      console.error('Weather fetch error:', e);
+      document.getElementById('forecast-desc').textContent = 'Weather data unavailable.';
+    }
+  }
+
+  fetchWeather();
+  setInterval(fetchWeather, 5 * 60 * 1000);
+</script>
+</body>
+</html>

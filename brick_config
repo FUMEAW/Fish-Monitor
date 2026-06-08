@@ -1,0 +1,4 @@
+id: ncnn_model_loader
+name: NCNN Model Loader
+description: Custom NCNN fish detection brick for Lake St. George monitor
+require_model: false
